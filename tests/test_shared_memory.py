@@ -53,6 +53,18 @@ class TestSharedMemory(unittest.TestCase):
         with self.assertRaises(WasmtimeError):
             MemoryType(Limits(1, 0x100000000), shared=True)
 
+    def test_size_and_as_extern(self):
+        # Regression test for #318: `size()` and `_as_extern()` used to
+        # double-wrap the shared memory pointer, raising TypeError.
+        engine = engine_with_shared_memory()
+        memory_type = MemoryType(Limits(2, 3), shared=True)
+        shared_memory = SharedMemory(engine, memory_type)
+        self.assertEqual(shared_memory.size(), 2)
+        # Previously raised "incompatible types, LP_LP_wasmtime_sharedmemory
+        # instance instead of LP_wasmtime_sharedmemory instance".
+        extern = shared_memory._as_extern()
+        self.assertEqual(extern.kind, 4)  # WASMTIME_EXTERN_SHAREDMEMORY
+
     def test_memory_type_has_to_be_shared(self):
         engine = engine_with_shared_memory()
         ty = MemoryType(Limits(1, 2))

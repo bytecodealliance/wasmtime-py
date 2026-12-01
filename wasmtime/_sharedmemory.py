@@ -56,7 +56,7 @@ class SharedMemory(Managed["ctypes._Pointer[ffi.wasmtime_sharedmemory_t]"]):
         Returns the size, in WebAssembly pages, of this shared memory.
         """
 
-        return ffi.wasmtime_sharedmemory_size(ctypes.byref(self.ptr()))
+        return ffi.wasmtime_sharedmemory_size(self.ptr())
 
     def data_ptr(self) -> "ctypes._Pointer[ctypes.c_ubyte]":
         """
@@ -75,5 +75,5 @@ class SharedMemory(Managed["ctypes._Pointer[ffi.wasmtime_sharedmemory_t]"]):
         return ffi.wasmtime_sharedmemory_data_size(self.ptr())
 
     def _as_extern(self) -> ffi.wasmtime_extern_t:
-        union = ffi.wasmtime_extern_union(sharedmemory=ctypes.pointer(self.ptr()))
+        union = ffi.wasmtime_extern_union(sharedmemory=self.ptr())
         return ffi.wasmtime_extern_t(ffi.WASMTIME_EXTERN_SHAREDMEMORY, union)
