@@ -73,6 +73,20 @@ class Val:
         return Val(ffi.WASMTIME_F64, val)
 
     @classmethod
+    def v128(cls, val: bytes) -> "Val":
+        """
+        Create a new 128-bit vector value from a 16-byte `bytes`-like object.
+        """
+        if not isinstance(val, (bytes, bytearray)):
+            raise TypeError("expected bytes")
+        if len(val) != 16:
+            raise TypeError("expected exactly 16 bytes for a v128 value")
+        raw = ffi.wasmtime_v128()
+        ctypes.memmove(raw, bytes(val), 16)
+        val = ffi.wasmtime_valunion_t(v128=raw).v128
+        return Val(ffi.WASMTIME_V128, bytes(val))
+
+    @classmethod
     def externref(cls, extern: typing.Optional[typing.Any]) -> "Val":
         return Val(ffi.WASMTIME_EXTERNREF, extern)
 
@@ -110,6 +124,9 @@ class Val:
             return val._new_raw(store)
         if ty == ValType.externref():
             return Val.externref(val)._new_raw(store)
+        elif isinstance(val, (bytes, bytearray)):
+            if ty == ValType.v128():
+                return Val.v128(val)._new_raw(store)
         elif isinstance(val, int):
             if ty == ValType.i32():
                 return Val.i32(val)._new_raw(store)
@@ -151,6 +168,10 @@ class Val:
         elif ret.kind == ffi.WASMTIME_FUNCREF.value:
             if self._val is not None:
                 ret.of.funcref = self._val._func
+        elif ret.kind == ffi.WASMTIME_V128.value:
+            raw_v128 = ffi.wasmtime_v128()
+            ctypes.memmove(raw_v128, self._val, 16)
+            ret.of.v128 = raw_v128
         else:
             raise RuntimeError("unknown kind")
         return ret
@@ -175,6 +196,8 @@ class Val:
         elif raw.kind == ffi.WASMTIME_FUNCREF.value:
             if raw.of.funcref.store_id != 0:
                 val = wasmtime.Func._from_raw(raw.of.funcref)
+        elif raw.kind == ffi.WASMTIME_V128.value:
+            val = bytes(raw.of.v128)
         else:
             raise WasmtimeError("Unkown `ffi.wasmtime_valkind_t`: {}".format(raw.kind))
 
@@ -230,6 +253,17 @@ class Val:
         else:
             return None
 
+    def as_v128(self) -> typing.Optional[bytes]:
+        """
+        Get the 128-bit vector value of this value as 16 `bytes`, or `None` if
+        it's not a v128.
+        """
+        if self._kind == ffi.WASMTIME_V128:
+            assert(isinstance(self._val, bytes))
+            return self._val
+        else:
+            return None
+
     def as_externref(self) -> typing.Optional[typing.Any]:
         """
         Get the extern data referenced by this `externref` value, or `None` if
@@ -266,7 +300,7 @@ class Val:
         elif kind == ffi.WASMTIME_F64:
             return ValType.f64()
         elif kind == ffi.WASMTIME_V128:
-            raise Exception("unimplemented v128 type")
+            return ValType.v128()
         elif kind == ffi.WASMTIME_EXTERNREF:
             return ValType.externref()
         elif kind == ffi.WASMTIME_FUNCREF:

@@ -69,3 +69,29 @@ class TestValue(unittest.TestCase):
         self.assertEqual(None, i.as_i64())
         self.assertEqual(None, i.as_f32())
         self.assertEqual(i.type, ValType.f64())
+
+    def test_v128(self):
+        with self.assertRaises(TypeError):
+            Val.v128('')  # type: ignore
+        with self.assertRaises(TypeError):
+            Val.v128(b'\x00' * 15)  # type: ignore
+
+        vec = bytes(range(16))
+        v = Val.v128(vec)
+        self.assertEqual(v.as_v128(), vec)
+        self.assertEqual(v.type, ValType.v128())
+        self.assertEqual(None, v.as_i32())
+        self.assertEqual(None, v.as_i64())
+        self.assertEqual(None, v.as_f32())
+        self.assertEqual(None, v.as_f64())
+
+        # v128 parameter/result roundtrip through an exported function
+        store = Store()
+        module = Module(store.engine,
+                        '(module (func (export "id") (param v128) (result v128) local.get 0))')
+        instance = Instance(store, module, [])
+        f = instance.exports(store)["id"]
+        ft = f.type(store)
+        self.assertEqual([str(t) for t in ft.params], ['v128'])
+        self.assertEqual([str(t) for t in ft.results], ['v128'])
+        self.assertEqual(f(store, vec), vec)

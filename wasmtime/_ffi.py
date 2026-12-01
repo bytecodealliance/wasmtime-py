@@ -43,7 +43,7 @@ WASM_F32 = c_uint8(2)
 WASM_F64 = c_uint8(3)
 WASM_ANYREF = c_uint8(128)
 WASM_FUNCREF = c_uint8(129)
-# WASM_V128 = c_uint8(4)
+WASM_V128 = c_uint8(4)
 
 WASMTIME_I32 = c_uint8(0)
 WASMTIME_I64 = c_uint8(1)
