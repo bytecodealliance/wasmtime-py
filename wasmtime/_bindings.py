@@ -2498,7 +2498,7 @@ def wasmtime_store_delete(store: Any) -> None:
 _wasmtime_context_get_data = dll.wasmtime_context_get_data
 _wasmtime_context_get_data.restype = ctypes.c_void_p
 _wasmtime_context_get_data.argtypes = [ctypes.POINTER(wasmtime_context_t)]
-def wasmtime_context_get_data(context: Any) -> ctypes._Pointer:
+def wasmtime_context_get_data(context: Any) -> int:
     return _wasmtime_context_get_data(context)  # type: ignore
 
 _wasmtime_context_set_data = dll.wasmtime_context_set_data
@@ -5416,7 +5416,7 @@ def wasmtime_externref_new(context: Any, data: Any, finalizer: Any, out: Any) ->
 _wasmtime_externref_data = dll.wasmtime_externref_data
 _wasmtime_externref_data.restype = ctypes.c_void_p
 _wasmtime_externref_data.argtypes = [ctypes.POINTER(wasmtime_context_t), ctypes.POINTER(wasmtime_externref_t)]
-def wasmtime_externref_data(context: Any, data: Any) -> ctypes._Pointer:
+def wasmtime_externref_data(context: Any, data: Any) -> int:
     return _wasmtime_externref_data(context, data)  # type: ignore
 
 _wasmtime_externref_clone = dll.wasmtime_externref_clone
