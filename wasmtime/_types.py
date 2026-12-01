@@ -46,6 +46,11 @@ class ValType(Managed["ctypes._Pointer[ffi.wasm_valtype_t]"]):
         ptr = ffi.wasm_valtype_new(ffi.WASM_FUNCREF)
         return ValType._from_ptr(ptr, None)
 
+    @classmethod
+    def v128(cls) -> "ValType":
+        ptr = ffi.wasmtime_wasm_valtype_v128()
+        return ValType._from_ptr(ptr, None)
+
     def __init__(self) -> None:
         raise WasmtimeError("cannot construct directly")
 
@@ -61,9 +66,7 @@ class ValType(Managed["ctypes._Pointer[ffi.wasm_valtype_t]"]):
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, ValType):
             return False
-        kind1 = ffi.wasm_valtype_kind(self.ptr())
-        kind2 = ffi.wasm_valtype_kind(other.ptr())
-        return kind1 == kind2
+        return ffi.wasmtime_wasm_valtype_equal(self.ptr(), other.ptr())
 
     def __ne__(self, other: object) -> bool:
         return not self.__eq__(other)
@@ -72,7 +75,7 @@ class ValType(Managed["ctypes._Pointer[ffi.wasm_valtype_t]"]):
         return str(self)
 
     def __str__(self) -> str:
-        kind = ffi.wasm_valtype_kind(self.ptr())
+        kind = _valtype_kind(self)
         if kind == ffi.WASM_I32.value:
             return 'i32'
         if kind == ffi.WASM_I64.value:
@@ -81,11 +84,13 @@ class ValType(Managed["ctypes._Pointer[ffi.wasm_valtype_t]"]):
             return 'f32'
         if kind == ffi.WASM_F64.value:
             return 'f64'
+        if kind == ffi.WASM_V128.value:
+            return 'v128'
         if kind == ffi.WASM_ANYREF.value:
             return 'anyref'
         if kind == ffi.WASM_FUNCREF.value:
             return 'funcref'
-        return 'ValType(%d)' % kind.value
+        return 'ValType(%d)' % kind
 
     @classmethod
     def _from_list(cls, items: "ctypes._Pointer[ffi.wasm_valtype_vec_t]", owner: Optional[Any]) -> List["ValType"]:
@@ -93,6 +98,17 @@ class ValType(Managed["ctypes._Pointer[ffi.wasm_valtype_t]"]):
         for i in range(0, items.contents.size):
             types.append(ValType._from_ptr(items.contents.data[i], owner))
         return types
+
+
+def _valtype_kind(ty: "ValType") -> int:
+    # `wasm_valtype_kind` aborts the process for reference and v128 types, so
+    # convert to the `wasmtime_valtype_t` representation first and read its
+    # (non-aborting) `kind` field instead.
+    out = ffi.wasmtime_valtype_t()
+    ffi.wasmtime_valtype_new(ty.ptr(), byref(out))
+    kind = out.kind
+    ffi.wasmtime_valtype_delete(byref(out))
+    return kind
 
 
 def take_owned_valtype(ty: ValType) -> "ctypes._Pointer[ffi.wasm_valtype_t]":
@@ -103,7 +119,7 @@ def take_owned_valtype(ty: ValType) -> "ctypes._Pointer[ffi.wasm_valtype_t]":
     #
     # Trying to expose this as an implementation detail by sneaking out
     # types and having some be "taken" feels pretty weird
-    return ffi.wasm_valtype_new(ffi.wasm_valtype_kind(ty.ptr()))
+    return ffi.wasm_valtype_new(_valtype_kind(ty))
 
 
 class FuncType(Managed["ctypes._Pointer[ffi.wasm_functype_t]"]):
