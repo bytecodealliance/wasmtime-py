@@ -119,6 +119,44 @@ class TestLinker(unittest.TestCase):
             func(store)
         self.assertEqual(str(cm.exception), "oh no")
 
+    def test_host_exception_during_instantiation(self):
+        engine = Engine()
+        startup = Component(engine, """
+            (component
+                (import "init" (func $init))
+                (core func $init (canon lower (func $init)))
+                (core module $m
+                    (import "" "init" (func $init))
+                    (start $init))
+                (core instance (instantiate $m
+                    (with "" (instance (export "init" (func $init)))))))
+        """)
+        expected = ValueError("initialization failed")
+
+        def init(_store):
+            raise expected
+
+        linker = Linker(engine)
+        with linker.root() as root:
+            root.add_func("init", init)
+        with self.assertRaises((ValueError, WasmtimeError)) as first:
+            linker.instantiate(Store(engine), startup)
+
+        # A later trap in a different store must report its own error.
+        other_store = Store(engine)
+        other = Component(engine, """
+            (component
+                (core module $m (func (export "fail") unreachable))
+                (core instance $i (instantiate $m))
+                (func (export "fail") (canon lift (core func $i "fail"))))
+        """)
+        instance = Linker(engine).instantiate(other_store, other)
+        fail = instance.get_func(other_store, "fail")
+        assert fail is not None
+        with self.assertRaisesRegex(WasmtimeError, "unreachable"):
+            fail(other_store)
+        self.assertIs(first.exception, expected)
+
     def test_fail_instantiate(self):
         engine = Engine()
         store = Store(engine)
