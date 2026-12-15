@@ -7,7 +7,7 @@ from ._component import Component
 from ._resource_type import ResourceType
 from typing import Union, Tuple, Callable, Optional, List, Any
 from .._slab import Slab
-from ._enter import catch_exceptions
+from ._enter import catch_exceptions, enter_wasm
 from ._types import ValType, FuncType
 
 LinkerInstanceParent = Union['Linker', 'LinkerInstance']
@@ -94,13 +94,12 @@ class Linker(Managed["ctypes._Pointer[ffi.wasmtime_component_linker_t]"]):
         """
         self._assert_not_locked()
         instance = ffi.wasmtime_component_instance_t()
-        err = ffi.wasmtime_component_linker_instantiate(
-            self.ptr(),
-            store._context(),
-            component.ptr(),
-            byref(instance))
-        if err:
-            raise WasmtimeError._from_ptr(err)
+
+        def run() -> 'ctypes._Pointer[ffi.wasmtime_error_t]':
+            return ffi.wasmtime_component_linker_instantiate(
+                self.ptr(), store._context(), component.ptr(), byref(instance))
+
+        enter_wasm(run)
         return Instance._from_raw(instance)
 
     def define_unknown_imports_as_traps(self, component: Component) -> None:
